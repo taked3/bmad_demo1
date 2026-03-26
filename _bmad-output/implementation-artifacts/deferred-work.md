@@ -1,5 +1,12 @@
 # Deferred Work
 
+## Deferred from: code review of story-1.3 (2026-03-26)
+
+- Top-level `_inject_global_styles()` hívás page-context nélkül — NiceGUI top-level app context elfogadott SPA-nál; többklienses viselkedés Story 1.3 scope-ján kívül
+- Shared dict state (`nav_buttons`, `content_panels`) többklienses forgatókönyvben — offline egyfelhasználós alkalmazás, nincs többklienses use case
+- 4 teljes DOM panel visibility toggle mintával — placeholder állapotban nincs hatása; Story 2.x-nél újraértékelendő (DOM bloat csökkentés)
+- Hiányzó H2 szekciócím stílus a content paneleken — placeholder tartalom; Story 2.x rendezi a valódi szekciócímekkel
+
 ## Deferred from: code review of story-1.2 (2026-03-26)
 
 - SQLite PRAGMA `foreign_keys` nincs engedélyezve — az SQLite alapértelmezetten nem kényszeríti ki FK megszorításokat; `event.listen(engine, "connect", ...)` szükséges a `database.py`-ban

@@ -36,7 +36,7 @@ last_updated: 2026-03-26
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-03-26
-last_updated: 2026-03-26
+last_updated: 2026-03-26T00:00:00
 project: bmad_demo1
 project_key: NOKEY
 tracking_system: file-system
@@ -47,7 +47,7 @@ development_status:
   epic-1: in-progress
   1-1-projekt-alapvaz-es-futtathato-alkalmazas-letrehozasa: done
   1-2-sqlite-adatbazisreteg-es-tesztelesi-alap-inicializalasa: done
-  1-3-alkalmazas-alapelrendezes-es-dizajnrendszer: backlog
+  1-3-alkalmazas-alapelrendezes-es-dizajnrendszer: done
   epic-1-retrospective: optional
 
   # Epic 2: Ügyfél- és munkarendszer
