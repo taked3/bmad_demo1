@@ -1,0 +1,27 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# SQLite adatbázis
+*.db
+*.sqlite3
+
+# PyInstaller kimenetek
+dist/
+build/
+*.spec
+
+# Virtuális környezetek
+.venv/
+venv/
+env/
+
+# IDE beállítások
+.idea/
+.vscode/
+
+# OS fájlok
+.DS_Store
+Thumbs.db

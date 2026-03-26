@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asztalos Munkanyilvántartó — Design Irányok</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #1a1a2e; color: #fff; }
+
+  /* Navigation */
+  .nav { display: flex; gap: 8px; padding: 16px 24px; background: #0f0f1a; flex-wrap: wrap; align-items: center; }
+  .nav h1 { font-size: 14px; color: #888; margin-right: 16px; font-weight: normal; }
+  .nav-btn { padding: 8px 16px; border: 1px solid #444; background: transparent; color: #aaa; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+  .nav-btn:hover { border-color: #7C5C3E; color: #B8956A; }
+  .nav-btn.active { background: #7C5C3E; border-color: #7C5C3E; color: #fff; }
+
+  /* Mockup container */
+  .mockup-container { display: none; padding: 24px; }
+  .mockup-container.active { display: block; }
+
+  .mockup-label { font-size: 12px; color: #888; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .mockup-title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .mockup-desc { font-size: 14px; color: #aaa; margin-bottom: 20px; max-width: 700px; }
+
+  /* App frame */
+  .app-frame { background: #FAF7F2; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5); max-width: 1100px; min-height: 640px; display: flex; flex-direction: column; }
+  .app-titlebar { background: #2C2420; padding: 10px 16px; display: flex; align-items: center; gap: 8px; }
+  .titlebar-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .titlebar-dot.red { background: #B84040; }
+  .titlebar-dot.yellow { background: #C4873A; }
+  .titlebar-dot.green { background: #5A8A5A; }
+  .titlebar-title { margin-left: 8px; font-size: 13px; color: #A89E95; flex: 1; }
+
+  .app-body { display: flex; flex: 1; }
+
+  /* Sidebar */
+  .sidebar { width: 200px; background: #2C2420; padding: 16px 0; flex-shrink: 0; display: flex; flex-direction: column; }
+  .sidebar-logo { padding: 8px 16px 20px; font-size: 15px; font-weight: 700; color: #B8956A; border-bottom: 1px solid #3d3330; margin-bottom: 8px; }
+  .sidebar-logo span { font-size: 11px; font-weight: normal; color: #7A6B5E; display: block; }
+  .sidebar-item { padding: 10px 16px; font-size: 13px; color: #A89E95; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: all 0.15s; border-left: 3px solid transparent; }
+  .sidebar-item:hover { color: #FAF7F2; background: rgba(255,255,255,0.05); }
+  .sidebar-item.active { color: #FAF7F2; background: rgba(184,149,106,0.15); border-left-color: #B8956A; }
+  .sidebar-icon { font-size: 16px; width: 20px; text-align: center; }
+  .sidebar-section { padding: 16px 16px 6px; font-size: 10px; color: #5a4f4a; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px; }
+  .sidebar-spacer { flex: 1; }
+  .sidebar-footer { padding: 12px 16px; border-top: 1px solid #3d3330; font-size: 12px; color: #5a4f4a; }
+
+  /* Main content */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar { background: #FFFFFF; border-bottom: 1px solid #E8E0D5; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-title { font-size: 18px; font-weight: 600; color: #2C2420; }
+  .topbar-subtitle { font-size: 13px; color: #7A6B5E; margin-top: 1px; }
+  .btn-primary { background: #7C5C3E; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; transition: background 0.15s; }
+  .btn-primary:hover { background: #6a4f36; }
+  .btn-secondary { background: transparent; color: #7C5C3E; border: 1px solid #B8956A; padding: 8px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; }
+
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; background: #FAF7F2; }
+
+  /* Dashboard capacity banner */
+  .capacity-banner { background: #FFFFFF; border: 1px solid #E8E0D5; border-radius: 8px; padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 24px; }
+  .capacity-main { flex: 1; }
+  .capacity-label { font-size: 12px; color: #7A6B5E; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .capacity-date { font-size: 22px; font-weight: 700; color: #7C5C3E; }
+  .capacity-sub { font-size: 12px; color: #7A6B5E; margin-top: 2px; }
+  .capacity-bar-wrap { flex: 2; }
+  .capacity-bar-label { font-size: 12px; color: #7A6B5E; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .capacity-bar { height: 10px; background: #E8E0D5; border-radius: 5px; overflow: hidden; }
+  .capacity-fill { height: 100%; background: linear-gradient(90deg, #7C5C3E, #B8956A); border-radius: 5px; }
+  .capacity-stat { text-align: center; }
+  .capacity-stat-num { font-size: 20px; font-weight: 700; color: #2C2420; }
+  .capacity-stat-lbl { font-size: 11px; color: #7A6B5E; }
+
+  /* Work list */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .section-title { font-size: 14px; font-weight: 600; color: #2C2420; }
+  .work-list { background: #FFFFFF; border: 1px solid #E8E0D5; border-radius: 8px; overflow: hidden; }
+  .work-row { padding: 12px 16px; border-bottom: 1px solid #F0EAE1; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: background 0.12s; border-left: 3px solid transparent; }
+  .work-row:last-child { border-bottom: none; }
+  .work-row:hover { background: #F8F4EF; }
+  .work-row.selected { background: #F5EEE6; border-left-color: #7C5C3E; }
+  .work-row.warning { border-left-color: #C4873A; }
+  .work-row.danger { border-left-color: #B84040; }
+
+  .work-name { font-size: 14px; font-weight: 500; color: #2C2420; flex: 2; min-width: 0; }
+  .work-client { font-size: 12px; color: #7A6B5E; }
+  .phase-badge { font-size: 11px; padding: 3px 8px; border-radius: 10px; font-weight: 500; flex-shrink: 0; }
+  .phase-felm { background: #EEF4EE; color: #5A8A5A; }
+  .phase-terv { background: #EEF0F8; color: #4A6A9A; }
+  .phase-anyag { background: #FFF3E8; color: #C4873A; }
+  .phase-gyart { background: #F5EEE6; color: #7C5C3E; }
+  .phase-kiszall { background: #F0F8F0; color: #5A8A5A; }
+
+  .work-deadline { font-size: 12px; color: #7A6B5E; flex-shrink: 0; text-align: right; min-width: 80px; }
+  .work-deadline.danger { color: #B84040; font-weight: 600; }
+  .work-deadline.warning { color: #C4873A; font-weight: 600; }
+  .work-hours { font-size: 12px; color: #A89E95; flex-shrink: 0; min-width: 70px; text-align: right; }
+
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-ok { background: #5A8A5A; }
+  .status-warn { background: #C4873A; }
+  .status-danger { background: #B84040; }
+  .status-inactive { background: #A89E95; }
+
+  /* Expanded row */
+  .work-expanded { background: #FDFAF7; border-bottom: 1px solid #E8E0D5; padding: 16px 20px 16px 36px; }
+  .expanded-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .exp-field label { font-size: 11px; color: #7A6B5E; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 4px; }
+  .exp-field input { width: 100%; padding: 6px 10px; border: 1px solid #E8E0D5; border-radius: 5px; font-size: 14px; color: #2C2420; background: #fff; font-family: inherit; }
+  .exp-field input:focus { outline: none; border-color: #B8956A; box-shadow: 0 0 0 2px rgba(184,149,106,0.2); }
+  .exp-actions { display: flex; gap: 8px; align-items: center; }
+  .saved-msg { font-size: 12px; color: #5A8A5A; display: flex; align-items: center; gap: 4px; }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 48px 24px; color: #A89E95; }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-size: 16px; color: #7A6B5E; margin-bottom: 6px; }
+
+  /* Tag filters */
+  .filter-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .filter-chip { padding: 5px 12px; border-radius: 14px; font-size: 12px; border: 1px solid #E8E0D5; background: #fff; color: #7A6B5E; cursor: pointer; transition: all 0.15s; }
+  .filter-chip.active { background: #7C5C3E; color: #fff; border-color: #7C5C3E; }
+  .filter-chip:hover:not(.active) { border-color: #B8956A; color: #7C5C3E; }
+
+  /* Direction 2 variants */
+  .sidebar-light { background: #fff; border-right: 1px solid #E8E0D5; }
+  .sidebar-light .sidebar-logo { color: #7C5C3E; border-bottom-color: #E8E0D5; }
+  .sidebar-light .sidebar-logo span { color: #A89E95; }
+  .sidebar-light .sidebar-item { color: #7A6B5E; }
+  .sidebar-light .sidebar-item:hover { color: #2C2420; background: #FAF7F2; }
+  .sidebar-light .sidebar-item.active { color: #7C5C3E; background: #F5EEE6; }
+  .sidebar-light .sidebar-section { color: #C0B4AA; }
+  .sidebar-light .sidebar-footer { border-top-color: #E8E0D5; color: #A89E95; }
+  .sidebar-light .titlebar-title { color: #7A6B5E; }
+
+  /* Direction 3 - compact */
+  .work-row-compact { padding: 9px 16px; }
+  .work-name-sm { font-size: 13px; }
+
+  /* Direction 4 - wider sidebar */
+  .sidebar-wide { width: 240px; }
+
+  /* Direction 5 - top nav */
+  .topnav-app { flex-direction: column; }
+  .topnav-bar { background: #2C2420; padding: 0 24px; display: flex; align-items: stretch; gap: 4px; }
+  .topnav-logo { font-size: 15px; font-weight: 700; color: #B8956A; padding: 14px 20px 14px 0; border-right: 1px solid #3d3330; margin-right: 8px; }
+  .topnav-item { padding: 14px 16px; font-size: 13px; color: #A89E95; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.15s; }
+  .topnav-item:hover { color: #FAF7F2; }
+  .topnav-item.active { color: #B8956A; border-bottom-color: #B8956A; }
+  .topnav-body { display: flex; flex: 1; flex-direction: column; }
+
+  /* Alert banner */
+  .alert-banner { background: #FFF3E8; border: 1px solid #C4873A; border-radius: 6px; padding: 10px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #8A5A20; }
+  .alert-icon { font-size: 16px; }
+
+  /* Direction 6 - split view */
+  .split-view { display: flex; gap: 16px; flex: 1; }
+  .split-left { flex: 3; display: flex; flex-direction: column; }
+  .split-right { flex: 2; background: #fff; border: 1px solid #E8E0D5; border-radius: 8px; padding: 16px; }
+  .detail-title { font-size: 15px; font-weight: 600; color: #2C2420; margin-bottom: 4px; }
+  .detail-client { font-size: 12px; color: #7A6B5E; margin-bottom: 16px; }
+  .phase-steps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .phase-step { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+  .phase-step.done { background: #EEF4EE; color: #5A8A5A; }
+  .phase-step.current { background: #F5EEE6; color: #7C5C3E; font-weight: 500; border: 1px solid #E0CDB8; }
+  .phase-step.future { color: #A89E95; }
+  .phase-step-icon { width: 18px; text-align: center; }
+
+  .note { font-size: 11px; color: #A89E95; padding: 12px; background: #FAF7F2; border-radius: 6px; margin-top: 12px; border: 1px solid #E8E0D5; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <h1>Design Irányok — Asztalos Munkanyilvántartó</h1>
+  <button class="nav-btn active" onclick="show(1)">1. Sötét oldalsáv</button>
+  <button class="nav-btn" onclick="show(2)">2. Világos oldalsáv</button>
+  <button class="nav-btn" onclick="show(3)">3. Kompakt lista</button>
+  <button class="nav-btn" onclick="show(4)">4. Széles panel</button>
+  <button class="nav-btn" onclick="show(5)">5. Felső navigáció</button>
+  <button class="nav-btn" onclick="show(6)">6. Osztott nézet</button>
+</div>
+
+<!-- DIRECTION 1: Dark sidebar, warm tones -->
+<div class="mockup-container active" id="dir1">
+  <div class="mockup-label">1. irány</div>
+  <div class="mockup-title">Sötét oldalsáv + meleg fa-tónusok</div>
+  <div class="mockup-desc">Facebook-szerű struktúra sötét navigációs sávval. A tartalom területen meleg törtfehér alap és tölgyfa-barna akcentusok. Az időnaplózás inline, kattintásra kinyíló sorokon.</div>
+
+  <div class="app-frame">
+    <div class="app-titlebar">
+      <div class="titlebar-dot red"></div>
+      <div class="titlebar-dot yellow"></div>
+      <div class="titlebar-dot green"></div>
+      <div class="titlebar-title">Asztalos Munkanyilvántartó</div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="sidebar-logo">🪵 Asztalos<span>Munkanyilvántartó</span></div>
+        <div class="sidebar-item active"><span class="sidebar-icon">📋</span> Aktív munkák</div>
+        <div class="sidebar-item"><span class="sidebar-icon">👥</span> Ügyfelek</div>
+        <div class="sidebar-item"><span class="sidebar-icon">➕</span> Új munka</div>
+        <div class="sidebar-section">Archívum</div>
+        <div class="sidebar-item"><span class="sidebar-icon">✅</span> Lezárt munkák</div>
+        <div class="sidebar-item"><span class="sidebar-icon">❌</span> Lemondott</div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-footer">💾 Biztonsági mentés</div>
+      </div>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Aktív munkák</div>
+            <div class="topbar-subtitle">3 aktív munka · összesen 22 óra hátralévő</div>
+          </div>
+          <button class="btn-primary">+ Új munka</button>
+        </div>
+        <div class="content">
+          <div class="capacity-banner">
+            <div class="capacity-main">
+              <div class="capacity-label">Legkorábbi vállalható kezdés</div>
+              <div class="capacity-date">április 7.</div>
+              <div class="capacity-sub">hétfő · 4 munkanap múlva</div>
+            </div>
+            <div class="capacity-bar-wrap">
+              <div class="capacity-bar-label"><span>Kapacitás-terhelés</span><span>22 / 30 óra</span></div>
+              <div class="capacity-bar"><div class="capacity-fill" style="width:73%"></div></div>
+            </div>
+            <div class="capacity-stat">
+              <div class="capacity-stat-num">3</div>
+              <div class="capacity-stat-lbl">aktív munka</div>
+            </div>
+            <div class="capacity-stat">
+              <div class="capacity-stat-num">22h</div>
+              <div class="capacity-stat-lbl">hátralévő</div>
+            </div>
+          </div>
+
+          <div class="section-header">
+            <div class="section-title">Munkák</div>
+            <div class="filter-row">
+              <div class="filter-chip active">Mind</div>
+              <div class="filter-chip">⚠️ Figyelmet igényel</div>
+              <div class="filter-chip">Gyártás</div>
+            </div>
+          </div>
+
+          <div class="work-list">
+            <div class="work-row danger selected">
+              <div class="status-dot status-danger"></div>
+              <div style="flex:2 min-width:0">
+                <div class="work-name">Konyhai frontek — Nagy Péter</div>
+                <div class="work-client">Gyártás fázis · 8 óra hátralévő</div>
+              </div>
+              <div class="phase-badge phase-gyart">Gyártás</div>
+              <div class="work-hours">8 h</div>
+              <div class="work-deadline danger">ápr. 3. ⚠️</div>
+            </div>
+            <div class="work-expanded">
+              <div class="expanded-grid">
+                <div class="exp-field">
+                  <label>Ma eltöltött idő (óra)</label>
+                  <input type="number" value="3" placeholder="0">
+                </div>
+                <div class="exp-field">
+                  <label>Hátralévő becslés (óra)</label>
+                  <input type="number" value="8" placeholder="0">
+                </div>
+                <div class="exp-field">
+                  <label>Várható befejezés</label>
+                  <input type="text" value="április 3." readonly style="background:#FAF7F2; color:#B84040; font-weight:600">
+                </div>
+              </div>
+              <div class="exp-actions">
+                <button class="btn-primary">✓ Rögzítés</button>
+                <button class="btn-secondary">Fázist lép</button>
+                <span class="saved-msg" style="display:none">✓ Rögzítve</span>
+              </div>
+            </div>
+
+            <div class="work-row warning">
+              <div class="status-dot status-warn"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Gardrób szekrény — Kiss Mária</div>
+                <div class="work-client">Anyagbeszerzés · szállítóra vár</div>
+              </div>
+              <div class="phase-badge phase-anyag">Anyagbeszerzés</div>
+              <div class="work-hours">10 h</div>
+              <div class="work-deadline warning">ápr. 10. ⏳</div>
+            </div>
+
+            <div class="work-row">
+              <div class="status-dot status-ok"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Bejárati ajtó — Szabó István</div>
+                <div class="work-client">Tervezés fázis · 4 óra hátralévő</div>
+              </div>
+              <div class="phase-badge phase-terv">Tervezés</div>
+              <div class="work-hours">4 h</div>
+              <div class="work-deadline">ápr. 14.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DIRECTION 2: Light sidebar -->
+<div class="mockup-container" id="dir2">
+  <div class="mockup-label">2. irány</div>
+  <div class="mockup-title">Világos oldalsáv + egységes meleg alap</div>
+  <div class="mockup-desc">Minden felület törtfehér/fehér — a navigáció sem sötét. Letisztult, "papír-szerű" érzet. Tölgyfa-barna kizárólag kiemelésekre és aktív elemekre.</div>
+
+  <div class="app-frame">
+    <div class="app-titlebar">
+      <div class="titlebar-dot red"></div>
+      <div class="titlebar-dot yellow"></div>
+      <div class="titlebar-dot green"></div>
+      <div class="titlebar-title" style="color:#7A6B5E">Asztalos Munkanyilvántartó</div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar sidebar-light">
+        <div class="sidebar-logo">🪵 Asztalos<span>Munkanyilvántartó</span></div>
+        <div class="sidebar-item active"><span class="sidebar-icon">📋</span> Aktív munkák</div>
+        <div class="sidebar-item"><span class="sidebar-icon">👥</span> Ügyfelek</div>
+        <div class="sidebar-item"><span class="sidebar-icon">➕</span> Új munka</div>
+        <div class="sidebar-section">Archívum</div>
+        <div class="sidebar-item"><span class="sidebar-icon">✅</span> Lezárt munkák</div>
+        <div class="sidebar-item"><span class="sidebar-icon">❌</span> Lemondott</div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-footer" style="border-top-color:#E8E0D5; color:#A89E95">💾 Biztonsági mentés</div>
+      </div>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Aktív munkák</div>
+            <div class="topbar-subtitle">3 aktív munka · összesen 22 óra hátralévő</div>
+          </div>
+          <button class="btn-primary">+ Új munka</button>
+        </div>
+        <div class="content">
+          <div class="capacity-banner">
+            <div class="capacity-main">
+              <div class="capacity-label">Legkorábbi vállalható kezdés</div>
+              <div class="capacity-date">április 7.</div>
+              <div class="capacity-sub">hétfő · 4 munkanap múlva</div>
+            </div>
+            <div class="capacity-bar-wrap">
+              <div class="capacity-bar-label"><span>Kapacitás-terhelés</span><span>22 / 30 óra</span></div>
+              <div class="capacity-bar"><div class="capacity-fill" style="width:73%"></div></div>
+            </div>
+            <div class="capacity-stat">
+              <div class="capacity-stat-num">3</div>
+              <div class="capacity-stat-lbl">aktív munka</div>
+            </div>
+          </div>
+
+          <div class="section-header" style="margin-bottom:8px">
+            <div class="section-title">Munkák</div>
+          </div>
+
+          <div class="work-list">
+            <div class="work-row danger">
+              <div class="status-dot status-danger"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Konyhai frontek — Nagy Péter</div>
+                <div class="work-client">Gyártás · 8 h hátralévő</div>
+              </div>
+              <div class="phase-badge phase-gyart">Gyártás</div>
+              <div class="work-hours">8 h</div>
+              <div class="work-deadline danger">ápr. 3. ⚠️</div>
+            </div>
+            <div class="work-row warning">
+              <div class="status-dot status-warn"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Gardrób szekrény — Kiss Mária</div>
+                <div class="work-client">Anyagbeszerzés · várakozás</div>
+              </div>
+              <div class="phase-badge phase-anyag">Anyagbeszerzés</div>
+              <div class="work-hours">10 h</div>
+              <div class="work-deadline warning">ápr. 10. ⏳</div>
+            </div>
+            <div class="work-row">
+              <div class="status-dot status-ok"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Bejárati ajtó — Szabó István</div>
+                <div class="work-client">Tervezés · 4 h hátralévő</div>
+              </div>
+              <div class="phase-badge phase-terv">Tervezés</div>
+              <div class="work-hours">4 h</div>
+              <div class="work-deadline">ápr. 14.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DIRECTION 3: Compact -->
+<div class="mockup-container" id="dir3">
+  <div class="mockup-label">3. irány</div>
+  <div class="mockup-title">Kompakt lista — több munka egyszerre látható</div>
+  <div class="mockup-desc">Sűrűbb sorok, kisebb betűméret. Egyszerre akár 10+ munka látható görgetés nélkül. Jobb ha sok munka párhuzamosan fut.</div>
+
+  <div class="app-frame">
+    <div class="app-titlebar">
+      <div class="titlebar-dot red"></div>
+      <div class="titlebar-dot yellow"></div>
+      <div class="titlebar-dot green"></div>
+      <div class="titlebar-title">Asztalos Munkanyilvántartó</div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="sidebar-logo">🪵 Asztalos<span>Munkanyilvántartó</span></div>
+        <div class="sidebar-item active"><span class="sidebar-icon">📋</span> Aktív munkák</div>
+        <div class="sidebar-item"><span class="sidebar-icon">👥</span> Ügyfelek</div>
+        <div class="sidebar-item"><span class="sidebar-icon">➕</span> Új munka</div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-footer">💾 Biztonsági mentés</div>
+      </div>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Aktív munkák</div>
+            <div class="topbar-subtitle">Legkorábbi kezdés: <strong style="color:#7C5C3E">április 7.</strong> · 22h hátralévő</div>
+          </div>
+          <button class="btn-primary">+ Új munka</button>
+        </div>
+        <div class="content">
+          <div class="alert-banner">
+            <span class="alert-icon">⚠️</span>
+            <span><strong>Konyhai frontek</strong> határideje veszélyben — ápr. 3. (2 nap múlva)</span>
+          </div>
+
+          <div class="work-list">
+            <div style="display:flex; padding:8px 16px; font-size:11px; color:#7A6B5E; text-transform:uppercase; letter-spacing:0.5px; background:#FAF7F2; border-bottom:1px solid #E8E0D5">
+              <span style="flex:2">Munka / Ügyfél</span>
+              <span style="width:110px; text-align:center">Fázis</span>
+              <span style="width:60px; text-align:right">Hátral.</span>
+              <span style="width:90px; text-align:right">Határidő</span>
+            </div>
+            <div class="work-row work-row-compact danger">
+              <div class="status-dot status-danger"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name work-name-sm">Konyhai frontek</div>
+                <div class="work-client">Nagy Péter</div>
+              </div>
+              <div class="phase-badge phase-gyart" style="width:110px; text-align:center">Gyártás</div>
+              <div class="work-hours">8 h</div>
+              <div class="work-deadline danger" style="width:90px">ápr. 3. ⚠️</div>
+            </div>
+            <div class="work-row work-row-compact warning">
+              <div class="status-dot status-warn"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name work-name-sm">Gardrób szekrény</div>
+                <div class="work-client">Kiss Mária</div>
+              </div>
+              <div class="phase-badge phase-anyag" style="width:110px; text-align:center">Anyagbeszerzés</div>
+              <div class="work-hours">10 h</div>
+              <div class="work-deadline warning" style="width:90px">ápr. 10. ⏳</div>
+            </div>
+            <div class="work-row work-row-compact">
+              <div class="status-dot status-ok"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name work-name-sm">Bejárati ajtó</div>
+                <div class="work-client">Szabó István</div>
+              </div>
+              <div class="phase-badge phase-terv" style="width:110px; text-align:center">Tervezés</div>
+              <div class="work-hours">4 h</div>
+              <div class="work-deadline" style="width:90px">ápr. 14.</div>
+            </div>
+            <div class="work-row work-row-compact">
+              <div class="status-dot status-inactive"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name work-name-sm" style="color:#A89E95">Fürdőszoba szekrény</div>
+                <div class="work-client">Tóth Gábor — felfüggesztve</div>
+              </div>
+              <div class="phase-badge" style="width:110px; text-align:center; background:#F0EDE9; color:#A89E95">Felfüggesztve</div>
+              <div class="work-hours" style="color:#C0B4AA">6 h</div>
+              <div class="work-deadline" style="width:90px; color:#A89E95">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DIRECTION 4: Wide sidebar with more info -->
+<div class="mockup-container" id="dir4">
+  <div class="mockup-label">4. irány</div>
+  <div class="mockup-title">Szélesebb oldalsáv — több kontextus navigációban</div>
+  <div class="mockup-desc">240px-es oldalsáv, amely kapacitás-összesítőt is mutat. Az oldalsávban látható a "következő szabad dátum" is — nem kell a főtartalomba belépni az info eléréséhez.</div>
+
+  <div class="app-frame">
+    <div class="app-titlebar">
+      <div class="titlebar-dot red"></div>
+      <div class="titlebar-dot yellow"></div>
+      <div class="titlebar-dot green"></div>
+      <div class="titlebar-title">Asztalos Munkanyilvántartó</div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar sidebar-wide">
+        <div class="sidebar-logo">🪵 Asztalos<span>Munkanyilvántartó</span></div>
+
+        <div style="padding:12px 16px; background:rgba(124,92,62,0.2); margin:8px; border-radius:8px;">
+          <div style="font-size:11px; color:#B8956A; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Legkorábbi kezdés</div>
+          <div style="font-size:20px; font-weight:700; color:#FAF7F2;">április 7.</div>
+          <div style="font-size:11px; color:#7A6B5E; margin-top:2px;">22h · 3 aktív munka</div>
+        </div>
+
+        <div class="sidebar-item active"><span class="sidebar-icon">📋</span> Aktív munkák <span style="margin-left:auto; background:#B84040; color:#fff; border-radius:10px; padding:1px 7px; font-size:11px">1</span></div>
+        <div class="sidebar-item"><span class="sidebar-icon">👥</span> Ügyfelek</div>
+        <div class="sidebar-item"><span class="sidebar-icon">➕</span> Új munka</div>
+        <div class="sidebar-section">Archívum</div>
+        <div class="sidebar-item"><span class="sidebar-icon">✅</span> Lezárt munkák</div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-footer">💾 Biztonsági mentés</div>
+      </div>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Aktív munkák</div>
+            <div class="topbar-subtitle">3 aktív munka · összesen 22 óra hátralévő</div>
+          </div>
+          <button class="btn-primary">+ Új munka</button>
+        </div>
+        <div class="content">
+          <div class="work-list">
+            <div class="work-row danger">
+              <div class="status-dot status-danger"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Konyhai frontek — Nagy Péter</div>
+                <div class="work-client">Gyártás fázis · 8 h hátralévő</div>
+              </div>
+              <div class="phase-badge phase-gyart">Gyártás</div>
+              <div class="work-hours">8 h</div>
+              <div class="work-deadline danger">ápr. 3. ⚠️</div>
+            </div>
+            <div class="work-row warning">
+              <div class="status-dot status-warn"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Gardrób szekrény — Kiss Mária</div>
+                <div class="work-client">Anyagbeszerzés · várakozás 3 nap</div>
+              </div>
+              <div class="phase-badge phase-anyag">Anyagbeszerzés</div>
+              <div class="work-hours">10 h</div>
+              <div class="work-deadline warning">ápr. 10. ⏳</div>
+            </div>
+            <div class="work-row">
+              <div class="status-dot status-ok"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Bejárati ajtó — Szabó István</div>
+                <div class="work-client">Tervezés fázis · 4 h hátralévő</div>
+              </div>
+              <div class="phase-badge phase-terv">Tervezés</div>
+              <div class="work-hours">4 h</div>
+              <div class="work-deadline">ápr. 14.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DIRECTION 5: Top navigation -->
+<div class="mockup-container" id="dir5">
+  <div class="mockup-label">5. irány</div>
+  <div class="mockup-title">Felső navigáció — több képernyő-szélesség</div>
+  <div class="mockup-desc">A navigáció felül helyezkedik el, így a teljes ablakszélesség a tartalomnak jut. Kisebb képernyőn vagy széles tartalomnál előnyösebb.</div>
+
+  <div class="app-frame">
+    <div class="app-titlebar">
+      <div class="titlebar-dot red"></div>
+      <div class="titlebar-dot yellow"></div>
+      <div class="titlebar-dot green"></div>
+      <div class="titlebar-title">Asztalos Munkanyilvántartó</div>
+    </div>
+    <div class="app-body topnav-app">
+      <div class="topnav-bar">
+        <div class="topnav-logo">🪵 Asztalos</div>
+        <div class="topnav-item active">📋 Aktív munkák</div>
+        <div class="topnav-item">👥 Ügyfelek</div>
+        <div class="topnav-item">✅ Archívum</div>
+        <div style="flex:1"></div>
+        <div style="padding:10px 0; display:flex; align-items:center; gap:16px">
+          <span style="font-size:13px; color:#B8956A; font-weight:600;">Következő: ápr. 7.</span>
+          <button class="btn-primary" style="font-size:12px; padding:6px 12px">+ Új munka</button>
+        </div>
+      </div>
+      <div class="topnav-body">
+        <div class="content" style="padding:20px 24px">
+          <div class="capacity-banner" style="margin-bottom:20px">
+            <div class="capacity-main">
+              <div class="capacity-label">Legkorábbi vállalható kezdés</div>
+              <div class="capacity-date">április 7.</div>
+              <div class="capacity-sub">hétfő · 4 munkanap múlva</div>
+            </div>
+            <div class="capacity-bar-wrap">
+              <div class="capacity-bar-label"><span>Kapacitás-terhelés</span><span>22 / 30 óra</span></div>
+              <div class="capacity-bar"><div class="capacity-fill" style="width:73%"></div></div>
+            </div>
+          </div>
+
+          <div class="work-list">
+            <div class="work-row danger">
+              <div class="status-dot status-danger"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Konyhai frontek — Nagy Péter</div>
+                <div class="work-client">Gyártás · 8 h hátralévő</div>
+              </div>
+              <div class="phase-badge phase-gyart">Gyártás</div>
+              <div class="work-hours">8 h</div>
+              <div class="work-deadline danger">ápr. 3. ⚠️</div>
+            </div>
+            <div class="work-row warning">
+              <div class="status-dot status-warn"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Gardrób szekrény — Kiss Mária</div>
+                <div class="work-client">Anyagbeszerzés · várakozás</div>
+              </div>
+              <div class="phase-badge phase-anyag">Anyagbeszerzés</div>
+              <div class="work-hours">10 h</div>
+              <div class="work-deadline warning">ápr. 10. ⏳</div>
+            </div>
+            <div class="work-row">
+              <div class="status-dot status-ok"></div>
+              <div style="flex:2; min-width:0">
+                <div class="work-name">Bejárati ajtó — Szabó István</div>
+                <div class="work-client">Tervezés · 4 h hátralévő</div>
+              </div>
+              <div class="phase-badge phase-terv">Tervezés</div>
+              <div class="work-hours">4 h</div>
+              <div class="work-deadline">ápr. 14.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DIRECTION 6: Split view -->
+<div class="mockup-container" id="dir6">
+  <div class="mockup-label">6. irány</div>
+  <div class="mockup-title">Osztott nézet — lista + részletek egyszerre</div>
+  <div class="mockup-desc">A képernyő bal oldalán a munkák listája, jobb oldalán az éppen kijelölt munka részletei (fázisok, időnapló). Nincs szükség kinyíló sorokra — minden egyszerre látható.</div>
+
+  <div class="app-frame">
+    <div class="app-titlebar">
+      <div class="titlebar-dot red"></div>
+      <div class="titlebar-dot yellow"></div>
+      <div class="titlebar-dot green"></div>
+      <div class="titlebar-title">Asztalos Munkanyilvántartó</div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="sidebar-logo">🪵 Asztalos<span>Munkanyilvántartó</span></div>
+        <div class="sidebar-item active"><span class="sidebar-icon">📋</span> Aktív munkák</div>
+        <div class="sidebar-item"><span class="sidebar-icon">👥</span> Ügyfelek</div>
+        <div class="sidebar-item"><span class="sidebar-icon">➕</span> Új munka</div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-footer">💾 Biztonsági mentés</div>
+      </div>
+      <div class="main">
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Aktív munkák</div>
+            <div class="topbar-subtitle">Legkorábbi kezdés: <strong style="color:#7C5C3E">április 7.</strong></div>
+          </div>
+          <button class="btn-primary">+ Új munka</button>
+        </div>
+        <div class="content">
+          <div class="split-view">
+            <div class="split-left">
+              <div class="work-list" style="flex:1">
+                <div class="work-row danger selected">
+                  <div class="status-dot status-danger"></div>
+                  <div style="flex:2; min-width:0">
+                    <div class="work-name">Konyhai frontek</div>
+                    <div class="work-client">Nagy Péter · ápr. 3. ⚠️</div>
+                  </div>
+                  <div class="phase-badge phase-gyart">Gyártás</div>
+                </div>
+                <div class="work-row warning">
+                  <div class="status-dot status-warn"></div>
+                  <div style="flex:2; min-width:0">
+                    <div class="work-name">Gardrób szekrény</div>
+                    <div class="work-client">Kiss Mária · ápr. 10. ⏳</div>
+                  </div>
+                  <div class="phase-badge phase-anyag">Anyagbesz.</div>
+                </div>
+                <div class="work-row">
+                  <div class="status-dot status-ok"></div>
+                  <div style="flex:2; min-width:0">
+                    <div class="work-name">Bejárati ajtó</div>
+                    <div class="work-client">Szabó István · ápr. 14.</div>
+                  </div>
+                  <div class="phase-badge phase-terv">Tervezés</div>
+                </div>
+              </div>
+            </div>
+            <div class="split-right">
+              <div class="detail-title">🔴 Konyhai frontek</div>
+              <div class="detail-client">Nagy Péter · Határidő: április 3.</div>
+              <div class="phase-steps">
+                <div class="phase-step done"><span class="phase-step-icon">✓</span> Felmérés (2h)</div>
+                <div class="phase-step done"><span class="phase-step-icon">✓</span> Tervezés (3h)</div>
+                <div class="phase-step done"><span class="phase-step-icon">✓</span> Anyagbeszerzés</div>
+                <div class="phase-step current"><span class="phase-step-icon">▶</span> Gyártás — 8h hátra</div>
+                <div class="phase-step future"><span class="phase-step-icon">○</span> Kiszállítás</div>
+              </div>
+              <div class="expanded-grid" style="grid-template-columns:1fr 1fr; gap:10px">
+                <div class="exp-field">
+                  <label>Ma eltöltött idő</label>
+                  <input type="number" value="3" placeholder="0">
+                </div>
+                <div class="exp-field">
+                  <label>Hátralévő becslés</label>
+                  <input type="number" value="8" placeholder="0">
+                </div>
+              </div>
+              <div style="margin-top:12px; display:flex; gap:8px">
+                <button class="btn-primary" style="flex:1">✓ Rögzítés</button>
+                <button class="btn-secondary">Fázist lép</button>
+              </div>
+              <div class="note">Befejezési dátum automatikusan frissül a mentés után</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function show(n) {
+  document.querySelectorAll('.mockup-container').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('dir' + n).classList.add('active');
+  document.querySelectorAll('.nav-btn')[n].classList.add('active');
+}
+</script>
+</body>
+</html>
