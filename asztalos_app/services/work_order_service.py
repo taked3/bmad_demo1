@@ -5,6 +5,7 @@ from sqlalchemy.orm import joinedload
 
 from db.database import get_session
 from models.client import Client
+from models.extra_work_item import ExtraWorkItem
 from models.work_order import (
     PHASE_FELMERES,
     PHASE_ORDER,
@@ -93,7 +94,7 @@ def get_work_orders_by_client(client_id: int) -> list[WorkOrder]:
 
 
 def get_work_order_by_id(work_order_id: int) -> WorkOrder | None:
-    """Egyetlen munka lekérése id alapján; eager-loadolja a client relationship-et.
+    """Egyetlen munka lekérése id alapján; eager-loadolja a client, phases és extra_items relationship-eket.
 
     Returns:
         WorkOrder object vagy None ha nem található.
@@ -102,7 +103,11 @@ def get_work_order_by_id(work_order_id: int) -> WorkOrder | None:
         with get_session() as session:
             stmt = (
                 select(WorkOrder)
-                .options(joinedload(WorkOrder.client), joinedload(WorkOrder.phases))
+                .options(
+                    joinedload(WorkOrder.client),
+                    joinedload(WorkOrder.phases),
+                    joinedload(WorkOrder.extra_items),
+                )
                 .where(WorkOrder.id == work_order_id)
             )
             result = session.execute(stmt)
@@ -318,3 +323,45 @@ def get_closed_orders() -> list[WorkOrder]:
             return result.scalars().unique().all()
     except Exception:
         return []
+
+
+def add_extra_work_item(
+    work_order_id: int, description: str, hours: float
+) -> tuple[bool, str | None]:
+    """Pótmunka tétel hozzáadása meglévő aktív munkához.
+
+    A tételt elmenti az extra_work_item táblába, majd dominófrissítést indít
+    (recalculate_all), hogy az összes aktív munka tervezett határideje frissüljön.
+
+    Args:
+        work_order_id: A munka azonosítója.
+        description: Pótmunka leírása (kötelező, nem üres).
+        hours: Becsült munkaidő órában (float, kötelező >0).
+
+    Returns:
+        (True, None) siker esetén; (False, hibaüzenet) hiba esetén.
+    """
+    if not description or not description.strip():
+        return False, "A leírás megadása kötelező"
+    if hours is None or hours <= 0:
+        return False, "Az időnek pozitív számnak kell lennie"
+    try:
+        with get_session() as session:
+            wo = session.get(WorkOrder, work_order_id)
+            if wo is None:
+                return False, "A munka nem található"
+            if wo.status != WORK_STATUS_AKTIV:
+                return False, "A munka nem aktív"
+            item = ExtraWorkItem(
+                work_order_id=work_order_id,
+                description=description.strip(),
+                hours=float(hours),
+            )
+            session.add(item)
+    except Exception as e:
+        return False, str(e)
+    try:
+        recalculate_all()
+    except Exception:
+        pass
+    return True, None

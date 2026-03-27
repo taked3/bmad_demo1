@@ -1,14 +1,21 @@
 import os
+import sys
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-# Az adatbázis fájl az asztalos_app/ könyvtárban legyen (main.py mellett)
-# database.py helye: asztalos_app/db/database.py
-# dirname(__file__)       → asztalos_app/db/
-# dirname(dirname(...))   → asztalos_app/
-_APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def _get_app_dir() -> str:
+    """Fejlesztői és csomagolt (PyInstaller) módban egyaránt az .exe/.py melletti mappát adja vissza."""
+    if getattr(sys, 'frozen', False):
+        # PyInstaller standalone .exe futtatás: az .exe melletti könyvtár
+        return os.path.dirname(sys.executable)
+    # Fejlesztői futtatás: database.py helye asztalos_app/db/ → asztalos_app/
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+_APP_DIR = _get_app_dir()
 DB_PATH = os.path.join(_APP_DIR, "asztalos.db")
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
@@ -19,7 +26,7 @@ engine = create_engine(
 )
 
 Base = declarative_base()
-SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False, expire_on_commit=False)
 
 
 @contextmanager

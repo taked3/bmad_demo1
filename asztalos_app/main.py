@@ -1,3 +1,5 @@
+import sys
+
 from nicegui import ui
 
 from db.init_db import init_db
@@ -366,7 +368,10 @@ def main() -> None:
             else:
                 # Lista oszlop (~40%)
                 with ui.element('div').classes('asz-list-col'):
-                    _build_list_content(section_id)
+                    if section_id == 'biztonsagi_mentes':
+                        _build_backup_section()
+                    else:
+                        _build_list_content(section_id)
 
                 # Részlet panel (~60%)
                 with ui.element('div').classes('asz-detail-col'):
@@ -456,7 +461,58 @@ def main() -> None:
         _new_work_header_dialog.open()
 
     # ─── App indítás ─────────────────────────────────────────────────────────────
-    ui.run(host='localhost', port=8080, title='Asztalos Munkanyilvántartó', show=True)
+    _is_frozen = getattr(sys, 'frozen', False)
+    ui.run(
+        host='localhost',
+        port=8080,
+        title='Asztalos Munkanyilvántartó',
+        show=True,
+        reload=not _is_frozen,  # Csomagolt módban ne indítson dev reloader-t
+    )
+
+
+def _build_backup_section() -> None:
+    """Biztonsági mentés szekció UI — Story 4.5."""
+    from utils.backup import backup_database
+
+    with ui.element('div').style('padding: 24px; width: 100%;'):
+        ui.label('Biztonsági mentés').style(
+            f'font-size: 20px; font-weight: 700; color: {TEXT_PRIMARY}; '
+            f'display: block; margin-bottom: 8px;'
+        )
+        ui.label(
+            'Az adatbázis fájlt másolja a megadott mappába. '
+            'A célfájl neve tartalmazza az aktuális dátumot és időt.'
+        ).style(f'font-size: 14px; color: {TEXT_SECONDARY}; display: block; margin-bottom: 20px;')
+
+        dest_input = (
+            ui.input(
+                'Célmappa elérési útja (pl. C:\\Backup)',
+                placeholder='C:\\Users\\Edit\\Backup',
+            )
+            .props('outlined dense')
+            .style('width: 100%; max-width: 480px; margin-bottom: 8px;')
+        )
+
+        error_label = ui.label('').style(
+            'color: #B84040; font-size: 13px; display: block; margin-bottom: 4px;'
+        )
+        error_label.set_visibility(False)
+
+        def _do_backup():
+            error_label.set_visibility(False)
+            path = dest_input.value or ''
+            ok, err = backup_database(path)
+            if ok:
+                ui.notify('Mentés kész', type='positive', timeout=3000)
+            else:
+                ui.notify(err or 'Hiba történt a mentés során', type='negative', timeout=5000)
+                error_label.text = err or 'Hiba történt'
+                error_label.set_visibility(True)
+
+        ui.button('Mentés most', on_click=_do_backup).classes('asz-btn-primary').props(
+            'unelevated no-caps'
+        )
 
 
 def _build_list_content(section_id: str) -> None:
@@ -493,5 +549,9 @@ def _build_detail_content(section_id: str) -> None:
 
 
 if __name__ in {'__main__', '__mp_main__'}:
+    # PyInstaller multiprocessing támogatás Windows-on (.exe csomagolt mód)
+    if getattr(sys, 'frozen', False):
+        import multiprocessing
+        multiprocessing.freeze_support()
     main()
 

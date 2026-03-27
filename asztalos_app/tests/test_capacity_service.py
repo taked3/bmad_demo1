@@ -234,3 +234,111 @@ class TestGetCapacityLoadInfo:
         mock_session.commit()
         info = get_capacity_load_info()
         assert info["load_level"] == "reszben_telitett"
+
+
+# ─── Story 4.1: Pótmunkák a kapacitásszámításban ───────────────────────
+
+def _add_extra_item(session, work_order_id: int, description: str, hours: float):
+    """Direkt ExtraWorkItem létrehozás a tesztsession-be."""
+    from models.extra_work_item import ExtraWorkItem
+    item = ExtraWorkItem(
+        work_order_id=work_order_id,
+        description=description,
+        hours=hours,
+    )
+    session.add(item)
+    session.flush()
+    return item
+
+
+class TestExtraItemsInCapacity:
+    def test_get_total_remaining_hours_includes_extra_items(self, mock_session):
+        """Pótmunkák órái hozzáadódnak a teljes hátralévő időhöz."""
+        from services.capacity_service import get_total_remaining_hours
+        from models.work_order import PHASE_FELMERES
+        client = _make_client(mock_session)
+        wo = _make_work(mock_session, client.id, "Munka póttal", {PHASE_FELMERES: 6.0})
+        _add_extra_item(mock_session, wo.id, "Pótmunka", 3.0)
+        mock_session.commit()
+
+        total = get_total_remaining_hours()
+        assert total == 9.0  # 6.0 fázis + 3.0 pótmunka
+
+    def test_get_total_remaining_hours_multiple_extra_items(self, mock_session):
+        """Több pótmunka órái összeadva kerülnek a kapacitásba."""
+        from services.capacity_service import get_total_remaining_hours
+        from models.work_order import PHASE_FELMERES
+        client = _make_client(mock_session)
+        wo = _make_work(mock_session, client.id, "Munka", {PHASE_FELMERES: 4.0})
+        _add_extra_item(mock_session, wo.id, "Extra 1", 2.0)
+        _add_extra_item(mock_session, wo.id, "Extra 2", 1.5)
+        mock_session.commit()
+
+        total = get_total_remaining_hours()
+        assert total == 7.5  # 4.0 + 2.0 + 1.5
+
+    def test_calculate_earliest_start_includes_extra_items(self, mock_session):
+        """Pótmunkák megtolják a legkorábbi vállalható dátumot."""
+        from services.capacity_service import calculate_earliest_start
+        from models.work_order import PHASE_FELMERES
+        client = _make_client(mock_session)
+        wo = _make_work(mock_session, client.id, "Munka", {})
+        mock_session.commit()
+
+        # Pótmunka nélkül: legkorábbi = ma (0 óra)
+        result_without = calculate_earliest_start()
+        assert result_without == date.today()
+
+        # Pótmunka hozzáadásával: legkorábbi > ma
+        _add_extra_item(mock_session, wo.id, "Extra", 12.0)  # 2 munkanap
+        mock_session.commit()
+
+        result_with = calculate_earliest_start()
+        assert result_with > date.today()
+
+    def test_recalculate_all_includes_extra_items(self, mock_session):
+        """Pótmunkák bekerülnek a dominószámításba."""
+        from services.capacity_service import recalculate_all
+        from models.work_order import PHASE_KISZALLITAS
+        from models.work_phase import WorkPhase
+        client = _make_client(mock_session)
+        wo = _make_work(mock_session, client.id, "Munka", {})
+        mock_session.commit()
+
+        # Pótmunka nélkül: planned_completion_date = ma
+        recalculate_all()
+        mock_session.expire_all()
+        phase_before = mock_session.query(WorkPhase).filter(
+            WorkPhase.work_order_id == wo.id,
+            WorkPhase.phase_name == PHASE_KISZALLITAS,
+        ).first()
+        date_before = phase_before.planned_completion_date
+
+        # Pótmunka hozzáadva: planned_completion_date-nek nőnie kell
+        _add_extra_item(mock_session, wo.id, "Nagy extra", 12.0)  # +2 munkanap
+        mock_session.commit()
+        recalculate_all()
+        mock_session.expire_all()
+        phase_after = mock_session.query(WorkPhase).filter(
+            WorkPhase.work_order_id == wo.id,
+            WorkPhase.phase_name == PHASE_KISZALLITAS,
+        ).first()
+        date_after = phase_after.planned_completion_date
+
+        assert date_after is not None
+        assert date_after > date_before
+
+    def test_extra_items_not_counted_for_suspended_work(self, mock_session):
+        """Felfüggesztett munkán lévő pótmunkák NEM kerülnek a kapacitásba."""
+        from services.capacity_service import get_total_remaining_hours
+        from models.work_order import PHASE_FELMERES, WORK_STATUS_FELFUGGESZTETT
+        client = _make_client(mock_session)
+        wo = _make_work(
+            mock_session, client.id, "Felfüggesztett", {PHASE_FELMERES: 6.0}
+        )
+        _add_extra_item(mock_session, wo.id, "Extra", 4.0)
+        wo.status = WORK_STATUS_FELFUGGESZTETT
+        mock_session.commit()
+
+        total = get_total_remaining_hours()
+        assert total == 0.0  # felfüggesztett → nem számít

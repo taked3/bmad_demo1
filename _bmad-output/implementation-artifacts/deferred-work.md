@@ -1,5 +1,21 @@
 # Deferred Work
 
+## Deferred from: code review of story-5-1 (2026-03-27)
+
+- DB mappa írhatósága Program Files-ból való futtatáskor — ha az .exe-t read-only mappából indítják (pl. Program Files), a DB létrehozás meghiúsul; portable app feltételezés, nem a jelen story scope-ja [database.py:12]
+- Korrupt DB fájl induláskor — ha az asztalos.db sérült (crash, áramszünet), `init_db()` nem képes recovery-re; pre-existing [init_db.py]
+- `init_db()` hívás írhatóság-ellenőrzés nélkül — nincs előzetes célkönyvtár-validálás; kryptikus SQLAlchemy hibaüzenet [main.py:170]
+
+## Deferred from: code review of stories 4-2..4-5 (2026-03-27)
+
+- `ui.add_head_html()` minden dialog-nyitásnál meghívva → CSS duplikálódik a DOM-ban; funkcionálisan rendben, NiceGUI SPA sajátossága [quote_page.py:~170]
+- `os.access(dest_dir, os.W_OK)` Windows UAC + hálózati UNC útvonalon megbízhatatlan — `try/except` blokk mindenképp véd [backup.py:30]
+
+## Deferred from: code review of story-4-1 (2026-03-27)
+
+- `recalculate_all()` hiba csendben elnyelve `add_extra_work_item()`-ben — az item commitolódik, de ha a dominófrissítés sikertelen, a hívó `(True, None)`-t kap; meglévő try/except/pass minta az egész kódbázisban
+- `str(e)` nyers SQLAlchemy kivételt szivárogtathat a UI-ba — a `return False, str(e)` minta 13+ helyen jelen van a service rétegben; rendszerszintű refaktorálást igényel
+
 ## Deferred from: code review of Epic 3 (3-1..3-6) (2026-03-27)
 
 - Bare exception handler a query függvényekben (get_active_orders, get_closed_orders, get_work_order_by_id) — üres listát/None-t adnak vissza hiba esetén, megkülönböztethetetlen a "nincs adat" állapottól; pre-existing minta

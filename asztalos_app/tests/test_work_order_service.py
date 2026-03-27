@@ -396,3 +396,146 @@ class TestListOrders:
 
         orders = get_closed_orders()
         assert orders == []
+
+
+# ── Story 4.1: add_extra_work_item tesztek ───────────────────────────────────
+
+class TestAddExtraWorkItem:
+    def test_add_extra_work_item_success(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.extra_work_item import ExtraWorkItem
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Különóra próba")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok, err = add_extra_work_item(wo.id, "Extra polcolás", 3.5)
+        assert ok is True
+        assert err is None
+
+        items = mock_session.query(ExtraWorkItem).filter_by(work_order_id=wo.id).all()
+        assert len(items) == 1
+        assert items[0].description == "Extra polcolás"
+        assert items[0].hours == 3.5
+        assert items[0].work_order_id == wo.id
+
+    def test_add_extra_work_item_description_stripped(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.extra_work_item import ExtraWorkItem
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok, err = add_extra_work_item(wo.id, "  Extra festés  ", 2.0)
+        assert ok is True
+        item = mock_session.query(ExtraWorkItem).first()
+        assert item.description == "Extra festés"
+
+    def test_add_extra_work_item_empty_description(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok, err = add_extra_work_item(wo.id, "", 2.0)
+        assert ok is False
+        assert err is not None
+        assert "leírás" in err.lower()
+
+    def test_add_extra_work_item_whitespace_description(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok, err = add_extra_work_item(wo.id, "   ", 2.0)
+        assert ok is False
+        assert err is not None
+
+    def test_add_extra_work_item_zero_hours(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok, err = add_extra_work_item(wo.id, "Extra", 0.0)
+        assert ok is False
+        assert err is not None
+        assert "idő" in err.lower() or "pozitív" in err.lower()
+
+    def test_add_extra_work_item_negative_hours(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok, err = add_extra_work_item(wo.id, "Extra", -1.0)
+        assert ok is False
+        assert err is not None
+
+    def test_add_extra_work_item_nonexistent_work(self, mock_session):
+        from services.work_order_service import add_extra_work_item
+
+        ok, err = add_extra_work_item(99999, "Leírás", 2.0)
+        assert ok is False
+        assert err is not None
+        assert "található" in err.lower()
+
+    def test_add_extra_work_item_non_active_suspended(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder, WORK_STATUS_FELFUGGESZTETT
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+        wo.status = WORK_STATUS_FELFUGGESZTETT
+        mock_session.commit()
+
+        ok, err = add_extra_work_item(wo.id, "Extra", 2.0)
+        assert ok is False
+        assert err is not None
+
+    def test_add_extra_work_item_non_active_closed(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder, WORK_STATUS_LEZART
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+        wo.status = WORK_STATUS_LEZART
+        mock_session.commit()
+
+        ok, err = add_extra_work_item(wo.id, "Extra", 2.0)
+        assert ok is False
+        assert err is not None
+
+    def test_add_multiple_extra_work_items(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.extra_work_item import ExtraWorkItem
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+
+        ok1, _ = add_extra_work_item(wo.id, "Első extra", 1.5)
+        ok2, _ = add_extra_work_item(wo.id, "Második extra", 2.5)
+        assert ok1 is True
+        assert ok2 is True
+
+        items = mock_session.query(ExtraWorkItem).filter_by(work_order_id=wo.id).all()
+        assert len(items) == 2
+        total_hours = sum(i.hours for i in items)
+        assert total_hours == 4.0
+
+    def test_add_extra_work_item_returns_tuple(self, mock_session, client_in_db):
+        from services.work_order_service import create_work_order, add_extra_work_item
+        from models.work_order import WorkOrder
+
+        create_work_order(client_in_db.id, "Munka")
+        wo = mock_session.query(WorkOrder).first()
+        result = add_extra_work_item(wo.id, "Extra", 1.0)
+        assert isinstance(result, tuple)
+        assert len(result) == 2

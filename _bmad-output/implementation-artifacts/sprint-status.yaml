@@ -37,8 +37,13 @@ last_updated: 2026-03-26
 
 generated: 2026-03-26
 last_updated: 2026-03-27
+# story 5-1 created: 2026-03-27
+# story 4-1 created: 2026-03-27
+# story 4-1 implemented: 2026-03-27
+# story 4-1 review complete: 2026-03-27
 # stories 2-2 through 2-5 created: 2026-03-27
 # stories 3-1 through 3-6 created: 2026-03-27
+# stories 4-2 through 4-5 implemented: 2026-03-27
 project: bmad_demo1
 project_key: NOKEY
 tracking_system: file-system
@@ -72,10 +77,15 @@ development_status:
   epic-3-retrospective: optional
 
   # Epic 4: Pótmunkák, árajánlat és adatbiztonság
-  epic-4: backlog
-  4-1-potmunka-hozzaadasa-meglevo-munkahaz: backlog
-  4-2-arajanlat-generalasa-es-adatainak-rogzitese: backlog
-  4-3-arajanlat-nyomtatasa-es-pdf-mentese: backlog
-  4-4-lezart-munkak-becsult-vs-tenyleges-ido-osszefoglalo: backlog
-  4-5-biztonsagi-mentes-egy-gombnyomassal: backlog
+  epic-4: done
+  4-1-potmunka-hozzaadasa-meglevo-munkahaz: done
+  4-2-arajanlat-generalasa-es-adatainak-rogzitese: done
+  4-3-arajanlat-nyomtatasa-es-pdf-mentese: done
+  4-4-lezart-munkak-becsult-vs-tenyleges-ido-osszefoglalo: done
+  4-5-biztonsagi-mentes-egy-gombnyomassal: done
   epic-4-retrospective: optional
+
+  # Epic 5: Disztribúció — PyInstaller .exe csomagolás
+  epic-5: in-progress
+  5-1-pyinstaller-exe-csomagolas: done
+  epic-5-retrospective: optional

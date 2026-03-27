@@ -5,7 +5,10 @@ from nicegui import ui
 from services.time_service import log_time, update_remaining_estimate, update_waiting_days
 from utils.date_utils import calculate_end_date, add_working_days
 from models.work_order import PHASE_ANYAGBESZERZES
+from pages.history_page import render_history_panel
+from pages.quote_page import render_quote_panel
 from services.work_order_service import (
+    add_extra_work_item,
     advance_phase,
     cancel_work_order,
     close_work_order,
@@ -353,6 +356,140 @@ def render_work_order_detail(on_work_updated=None) -> dict:
                         remaining_input.on_change(_on_remaining_change)
                         waiting_input.on_change(_on_waiting_change)
 
+                # ── Pótmunkák szekció ─────────────────────────────────────────
+                with ui.element('div').style(
+                    f'margin-top: 16px; border-top: 1px solid {BORDER}; padding-top: 16px;'
+                ):
+                    ui.label('Pótmunkák').style(
+                        f'font-size: 16px; font-weight: 700; color: {TEXT_PRIMARY}; '
+                        f'display: block; margin-bottom: 12px;'
+                    )
+
+                    # Meglévő pótmunkák listája
+                    extra_items_container = ui.element('div').style('margin-bottom: 8px;')
+                    with extra_items_container:
+                        if wo.extra_items:
+                            for ei in wo.extra_items:
+                                with ui.element('div').style(
+                                    f'padding: 6px 0; border-bottom: 1px solid {BORDER};'
+                                ):
+                                    ui.label(ei.description).style(
+                                        f'font-size: 14px; color: {TEXT_PRIMARY}; display: block;'
+                                    )
+                                    created_str = (
+                                        ei.created_at.strftime('%Y. %m. %d.')
+                                        if ei.created_at else ''
+                                    )
+                                    ui.label(
+                                        f'{ei.hours:.1f} óra' +
+                                        (f' — {created_str}' if created_str else '')
+                                    ).style(
+                                        f'font-size: 13px; color: {TEXT_SECONDARY}; display: block;'
+                                    )
+                        else:
+                            ui.label('Még nincs pótmunka rögzítve.').style(
+                                f'font-size: 14px; color: {TEXT_SECONDARY}; display: block;'
+                            )
+
+                    # „+ Pótmunka” gomb és inline bevíteli mezők
+                    add_form_container = ui.element('div')
+                    add_form_container.set_visibility(False)
+
+                    add_btn = ui.button('+ Pótmunka').props('outline no-caps').style(
+                        f'color: {ACCENT}; border-color: {ACCENT}; margin-top: 8px;'
+                    )
+
+                    with add_form_container:
+                        extra_error_label = ui.label('').style(
+                            'color: #B84040; font-size: 13px; display: block; margin-bottom: 4px;'
+                        )
+                        extra_error_label.set_visibility(False)
+
+                        extra_desc_input = (
+                            ui.input('Pótmunka leírása')
+                            .props('outlined dense')
+                            .style('width: 100%; margin-top: 8px;')
+                        )
+                        extra_hours_input = (
+                            ui.number('Becsült idő (óra)', min=0, step=0.5, format='%.1f')
+                            .props('outlined dense')
+                            .style('width: 100%; max-width: 240px; margin-top: 8px;')
+                        )
+
+                        with ui.row().style('align-items: center; gap: 8px; margin-top: 12px;'):
+                            save_extra_btn = (
+                                ui.button('Hozzáadás')
+                                .classes('asz-btn-primary')
+                                .props('unelevated no-caps')
+                            )
+                            ui.button('Mégsem').props('flat no-caps').on_click(
+                                lambda: add_form_container.set_visibility(False)
+                            )
+
+                    extra_feedback_label = ui.label('✓ Rögzítve').style(
+                        'color: #5A8A5A; font-size: 13px;'
+                    )
+                    extra_feedback_label.set_visibility(False)
+
+                    def _toggle_add_form():
+                        extra_desc_input.set_value('')
+                        extra_hours_input.set_value(None)
+                        extra_error_label.set_visibility(False)
+                        extra_feedback_label.set_visibility(False)
+                        extra_desc_input.props(remove='error')
+                        extra_hours_input.props(remove='error')
+                        add_form_container.set_visibility(True)
+
+                    def _do_add_extra(wid=work_order_id):
+                        extra_error_label.set_visibility(False)
+                        extra_desc_input.props(remove='error')
+                        extra_hours_input.props(remove='error')
+
+                        desc = extra_desc_input.value
+                        hrs = extra_hours_input.value
+
+                        if not desc or not desc.strip():
+                            extra_desc_input.props(add='error')
+                            extra_error_label.text = 'A leírás megadása kötelező'
+                            extra_error_label.set_visibility(True)
+                            return
+                        if hrs is None or hrs <= 0:
+                            extra_hours_input.props(add='error')
+                            extra_error_label.text = 'Az időnek pozitív számnak kell lennie'
+                            extra_error_label.set_visibility(True)
+                            return
+
+                        ok, err = add_extra_work_item(wid, desc, float(hrs))
+                        if ok:
+                            extra_desc_input.set_value('')
+                            extra_hours_input.set_value(None)
+                            add_form_container.set_visibility(False)
+                            extra_feedback_label.set_visibility(True)
+                            ui.timer(2.0, lambda: _refresh(), once=True)
+                            if on_work_updated:
+                                on_work_updated()
+                        else:
+                            extra_error_label.text = err or 'Hiba történt'
+                            extra_error_label.set_visibility(True)
+
+                    add_btn.on_click(_toggle_add_form)
+                    save_extra_btn.on_click(_do_add_extra)
+
+                # ── Árajánlat gomb (aktív munka) ──────────────────────────────
+                with ui.element('div').style(
+                    f'margin-top: 16px; border-top: 1px solid {BORDER}; padding-top: 16px;'
+                ):
+                    def _open_quote(wid=work_order_id, woo=wo):
+                        render_quote_panel(
+                            work_order_id=wid,
+                            client_name=woo.client.name if woo.client else '',
+                            client_contact=woo.client.contact_info if woo.client else '',
+                            description=woo.description,
+                        )
+                    ui.button('Árajánlat', on_click=_open_quote).props('outline no-caps').style(
+                        f'color: {ACCENT}; border-color: {ACCENT};'
+                    )
+
             elif wo.status == WORK_STATUS_FELFUGGESZTETT:
                 with ui.row().style('gap: 8px; flex-wrap: wrap;'):
                     ui.button(
@@ -371,7 +508,29 @@ def render_work_order_detail(on_work_updated=None) -> dict:
                     ).props('outline no-caps').style(
                         'color: #7A7A7A; border-color: #7A7A7A;'
                     )
-            # lezárt / lemondott → csak olvasható nézet, nincs gomb
+            # lezárt / lemondott → Becsült vs. tényleges szekció + Árajánlat gomb
+            if wo.status in (WORK_STATUS_LEZART, WORK_STATUS_LEMONDOTT):
+                # ── Becsült vs. tényleges összefoglaló ────────────────────────
+                with ui.element('div').style(
+                    f'margin-top: 16px; border-top: 1px solid {BORDER}; padding-top: 16px;'
+                ):
+                    ui.label('Becsült vs. tényleges idő').style(
+                        f'font-size: 16px; font-weight: 700; color: {TEXT_PRIMARY}; '
+                        f'display: block; margin-bottom: 12px;'
+                    )
+                    render_history_panel(wo)
+
+                with ui.element('div').style('margin-top: 16px;'):
+                    def _open_quote_closed(wid=work_order_id, woo=wo):
+                        render_quote_panel(
+                            work_order_id=wid,
+                            client_name=woo.client.name if woo.client else '',
+                            client_contact=woo.client.contact_info if woo.client else '',
+                            description=woo.description,
+                        )
+                    ui.button('Árajánlat', on_click=_open_quote_closed).props('outline no-caps').style(
+                        f'color: {ACCENT}; border-color: {ACCENT};'
+                    )
 
     def _show_work_order(work_order_id: int):
         state['work_order_id'] = work_order_id

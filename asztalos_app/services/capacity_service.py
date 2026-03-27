@@ -18,11 +18,11 @@ from utils.date_utils import calculate_end_date, add_working_days, calculate_wor
 
 
 def _get_active_works_with_phases() -> list:
-    """Aktív munkák eager-loaded fázisokkal, created_at ASC sorrendben."""
+    """Aktív munkák eager-loaded fázisokkal és pótmunka tételekkel, created_at ASC sorrendben."""
     with get_session() as session:
         stmt = (
             select(WorkOrder)
-            .options(joinedload(WorkOrder.phases))
+            .options(joinedload(WorkOrder.phases), joinedload(WorkOrder.extra_items))
             .where(WorkOrder.status == WORK_STATUS_AKTIV)
             .order_by(WorkOrder.created_at.asc())
         )
@@ -31,7 +31,7 @@ def _get_active_works_with_phases() -> list:
 
 
 def get_total_remaining_hours() -> float:
-    """Összes aktív munka hátralévő órájának összege.
+    """Összes aktív munka hátralévő órájának összege (fázisok + pótmunkák).
 
     Returns:
         float — összes hátralévő munkaóra; 0.0 ha nincs aktív munka.
@@ -42,6 +42,8 @@ def get_total_remaining_hours() -> float:
         for phase in wo.phases:
             if not phase.is_complete:
                 total += phase.remaining_hours or 0.0
+        for item in wo.extra_items:
+            total += item.hours or 0.0
     return total
 
 
@@ -102,6 +104,8 @@ def calculate_earliest_start() -> date:
                 total_hours += phase.remaining_hours or 0.0
                 if phase.phase_name == PHASE_ANYAGBESZERZES:
                     total_waiting_days += phase.waiting_days or 0
+        for item in wo.extra_items:
+            total_hours += item.hours or 0.0
 
     if total_hours <= 0 and total_waiting_days <= 0:
         return today
@@ -130,7 +134,7 @@ def recalculate_all() -> None:
     with get_session() as session:
         stmt = (
             select(WorkOrder)
-            .options(joinedload(WorkOrder.phases))
+            .options(joinedload(WorkOrder.phases), joinedload(WorkOrder.extra_items))
             .where(WorkOrder.status == WORK_STATUS_AKTIV)
             .order_by(WorkOrder.created_at.asc())
         )
@@ -151,6 +155,9 @@ def recalculate_all() -> None:
                     wo_remaining += phase.remaining_hours or 0.0
                     if phase.phase_name == PHASE_ANYAGBESZERZES:
                         wo_waiting_days += phase.waiting_days or 0
+            # Pótmunkák óráinak hozzáadása a munka hátralévő idejéhez
+            for item in wo.extra_items:
+                wo_remaining += item.hours or 0.0
 
             # Ez a munka a kumulált előző munkák + saját hátralévő idő után fejeződik be
             total_hours_to_this = cumulative_hours + wo_remaining
