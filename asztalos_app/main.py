@@ -467,7 +467,7 @@ def main() -> None:
         port=8080,
         title='Asztalos Munkanyilvántartó',
         show=True,
-        reload=not _is_frozen,  # Csomagolt módban ne indítson dev reloader-t
+        reload=False,  # NiceGUI 3.x script módban reload=True subprocess problémát okoz
     )
 
 

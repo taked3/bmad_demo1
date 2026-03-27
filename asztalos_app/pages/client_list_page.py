@@ -21,6 +21,18 @@ def render_client_list(on_select_client, on_new_client) -> dict:
     Returns:
         dict with 'refresh' key — hívd meg a lista frissítéséhez
     """
+    # Fejléc: cím + "Új ügyfél" gomb
+    with ui.element('div').style(
+        f'display: flex; align-items: center; justify-content: space-between; '
+        f'padding: 12px 16px; border-bottom: 1px solid {BORDER};'
+    ):
+        ui.label('Ügyfelek').style(
+            f'font-size: 15px; font-weight: 600; color: {TEXT_PRIMARY};'
+        )
+        ui.button('+ Új ügyfél', on_click=on_new_client).classes('asz-btn-primary').props(
+            'unelevated no-caps dense'
+        )
+
     container = ui.element('div').style('width: 100%;')
     state = {'selected_id': None}
 
