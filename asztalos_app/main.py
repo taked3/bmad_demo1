@@ -1,6 +1,8 @@
 from nicegui import ui
 
 from db.init_db import init_db
+from services.client_service import create_client, get_all_clients
+from services.work_order_service import create_work_order
 
 # ─── Design Tokens ──────────────────────────────────────────────────────────────
 NAV_BG = '#2C2420'        # Sötét tölgyfa-barna navigációs háttér
@@ -127,6 +129,36 @@ def _inject_global_styles() -> None:
   .q-page {{
     min-height: 0 !important;
   }}
+
+  /* ── MunkaListaSor inactive állapot (felfüggesztett, lemondott) ── */
+  .asz-list-row-inactive {{
+    color: #A89E95 !important;
+    opacity: 0.75;
+  }}
+  .asz-list-row-inactive .asz-phase-badge {{
+    background: #F0F0F0 !important;
+    color: #A89E95 !important;
+  }}
+
+  /* ── Státusz-dot ── */
+  .asz-status-dot {{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }}
+  .asz-status-dot-active   {{ background-color: #5A8A5A; }}
+  .asz-status-dot-warning  {{ background-color: #C4873A; }}
+  .asz-status-dot-danger   {{ background-color: #B84040; }}
+  .asz-status-dot-inactive {{ background-color: #A89E95; }}
+
+  /* ── Sárga villánás animáció (dominófrissítés) ── */
+  @keyframes asz-flash-warning {{
+    0%   {{ background-color: rgba(196, 135, 58, 0.25); }}
+    100% {{ background-color: transparent; }}
+  }}
+  .asz-flash-warning {{ animation: asz-flash-warning 1.5s ease-out; }}
 </style>
 ''')
 
@@ -138,6 +170,11 @@ def main() -> None:
 
     nav_buttons: dict[str, ui.button] = {}
     content_panels: dict[str, ui.row] = {}
+    # Ügyfél page referenciák — a modálból és a szekcióból is elérhetők
+    client_controls: dict = {}
+    # Munka lista referenciák — a lista frissítéséhez
+    work_list_controls: dict = {}
+    work_detail_controls: dict = {}
 
     def switch_section(section_id: str) -> None:
         """SPA jellegű szekció váltás: nav aktív jelölés + content panel láthatóság."""
@@ -149,6 +186,54 @@ def main() -> None:
         for sid, panel in content_panels.items():
             panel.set_visibility(sid == section_id)
 
+    # ─── Új ügyfél modális ablak ────────────────────────────────────────────────
+    with ui.dialog() as new_client_dialog, ui.card().style('min-width: 360px;'):
+        ui.label('Új ügyfél').style(
+            f'font-size: 16px; font-weight: 600; color: {TEXT_PRIMARY}; margin-bottom: 12px;'
+        )
+        modal_name_input = ui.input('Név').props('outlined dense').style(
+            'width: 100%; margin-bottom: 8px;'
+        )
+        modal_error_label = ui.label('').style(
+            'color: #B84040; font-size: 13px; margin-bottom: 8px;'
+        )
+        modal_error_label.set_visibility(False)
+        modal_contact_input = ui.input('Elérhetőség').props('outlined dense').style(
+            'width: 100%; margin-bottom: 16px;'
+        )
+
+        def _save_new_client():
+            name_val = modal_name_input.value.strip() if modal_name_input.value else ''
+            if not name_val:
+                modal_name_input.props(add='error')
+                modal_error_label.text = 'A név megadása kötelező'
+                modal_error_label.set_visibility(True)
+                return
+            modal_name_input.props(remove='error')
+            modal_error_label.set_visibility(False)
+
+            ok, err = create_client(name_val, modal_contact_input.value or '')
+            if ok:
+                new_client_dialog.close()
+                modal_name_input.value = ''
+                modal_contact_input.value = ''
+                ui.notify('Ügyfél létrehozva', type='positive')
+                if 'refresh_list' in client_controls:
+                    client_controls['refresh_list']()
+            else:
+                ui.notify(err or 'Hiba történt', type='negative')
+
+        with ui.row().style('justify-content: flex-end; gap: 8px;'):
+            ui.button('Mégsem', on_click=new_client_dialog.close).props('flat no-caps')
+            ui.button('Mentés', on_click=_save_new_client).classes('asz-btn-primary').props('unelevated no-caps')
+
+    def open_new_client_dialog():
+        modal_name_input.value = ''
+        modal_contact_input.value = ''
+        modal_name_input.props(remove='error')
+        modal_error_label.set_visibility(False)
+        new_client_dialog.open()
+
     # ─── Fejlécsáv ──────────────────────────────────────────────────────────────
     with ui.header().classes('asz-header row items-center justify-between').style(
         'height: 56px; padding: 0 24px;'
@@ -158,7 +243,7 @@ def main() -> None:
         )
         ui.button(
             '+ Új munka',
-            on_click=lambda: ui.notify('Funkcionalitás a következő story-ban', type='info'),
+            on_click=lambda: _open_new_work_dialog_header(),
         ).classes('asz-btn-primary').props('unelevated no-caps')
 
     # ─── Bal navigációs sáv (200px, fix) ────────────────────────────────────────
@@ -182,15 +267,193 @@ def main() -> None:
         ) as panel:
             content_panels[section_id] = panel
 
-            # Lista oszlop (~40%)
-            with ui.element('div').classes('asz-list-col'):
-                _build_list_content(section_id)
+            if section_id == 'ugyfelek':
+                # ─── Ügyfelek szekció: valódi lista + detail komponensek ─────────
+                with ui.element('div').classes('asz-list-col'):
+                    from pages.client_list_page import render_client_list
+                    from pages.client_detail_page import render_client_detail
 
-            # Részlet panel (~60%)
-            with ui.element('div').classes('asz-detail-col'):
-                _build_detail_content(section_id)
+                    detail_ctrl = None  # Előre deklarálás a referencia-körhivatkozás miatt
+
+                    def _on_select_client(client_id):
+                        if detail_ctrl and 'show_client' in detail_ctrl:
+                            detail_ctrl['show_client'](client_id)
+
+                    list_ctrl = render_client_list(
+                        on_select_client=_on_select_client,
+                        on_new_client=open_new_client_dialog,
+                    )
+                    client_controls['refresh_list'] = list_ctrl['refresh_list']
+
+                with ui.element('div').classes('asz-detail-col'):
+                    detail_ctrl = render_client_detail(
+                        on_client_updated=lambda: list_ctrl['refresh'](),
+                        on_select_work_order=lambda work_id: (
+                            work_detail_controls.get('show_work_order') and
+                            work_detail_controls['show_work_order'](work_id)
+                        ),
+                    )
+
+            elif section_id == 'aktiv_munkak':
+                # ─── Aktív munkák szekció: munkalista + dashboard/detail panel ──
+                from pages.work_order_list_page import render_work_order_list
+                from pages.work_order_detail_page import render_work_order_detail
+                from pages.dashboard_page import render_dashboard
+
+                with ui.element('div').classes('asz-list-col'):
+                    aktiv_list_ctrl = render_work_order_list(
+                        mode='aktiv',
+                        on_select_work_order=lambda wid: (
+                            work_detail_controls.get('show_work_order') and
+                            work_detail_controls['show_work_order'](wid)
+                        ),
+                        on_new_work_order=lambda: _open_new_work_dialog_header(),
+                    )
+                    work_list_controls['aktiv'] = aktiv_list_ctrl
+
+                with ui.element('div').classes('asz-detail-col'):
+                    # Dashboard konténer (alapértelmezett — nincs munka kijelölve)
+                    dash_wrapper = ui.element('div').style('width: 100%;')
+                    dash_ctrls = [None]
+                    with dash_wrapper:
+                        dash_ctrls[0] = render_dashboard()
+
+                    # Work detail konténer (munka kijelölve)
+                    detail_wrapper = ui.element('div').style('width: 100%;')
+                    detail_wrapper.set_visibility(False)
+
+                    def _on_aktiv_work_updated():
+                        aktiv_c = work_list_controls.get('aktiv')
+                        if aktiv_c:
+                            aktiv_c['refresh']()
+                        if dash_ctrls[0]:
+                            dash_ctrls[0]['refresh']()
+
+                    with detail_wrapper:
+                        work_detail_ctrl = render_work_order_detail(
+                            on_work_updated=_on_aktiv_work_updated,
+                        )
+
+                    orig_show = work_detail_ctrl.get('show_work_order')
+
+                    def _show_detail(wid, _orig=orig_show):
+                        dash_wrapper.set_visibility(False)
+                        detail_wrapper.set_visibility(True)
+                        if _orig:
+                            _orig(wid)
+
+                    work_detail_ctrl['show_work_order'] = _show_detail
+                    work_detail_controls.update(work_detail_ctrl)
+
+            elif section_id == 'lezart_munkak':
+                # ─── Lezárt munkák szekció: lezárt lista + munka detail ──────────
+                from pages.work_order_list_page import render_work_order_list
+                from pages.work_order_detail_page import render_work_order_detail
+
+                with ui.element('div').classes('asz-list-col'):
+                    lezart_list_ctrl = render_work_order_list(
+                        mode='lezart',
+                        on_select_work_order=lambda wid: (
+                            work_detail_controls.get('show_work_order') and
+                            work_detail_controls['show_work_order'](wid)
+                        ),
+                    )
+                    work_list_controls['lezart'] = lezart_list_ctrl
+
+                with ui.element('div').classes('asz-detail-col'):
+                    render_work_order_detail()
+
+            else:
+                # Lista oszlop (~40%)
+                with ui.element('div').classes('asz-list-col'):
+                    _build_list_content(section_id)
+
+                # Részlet panel (~60%)
+                with ui.element('div').classes('asz-detail-col'):
+                    _build_detail_content(section_id)
 
         panel.set_visibility(section_id == 'aktiv_munkak')
+
+    # ── Fejléc Új munka modál (itt definiáljuk, hogy work_list_controls elérhető) ─
+    with ui.dialog() as _new_work_header_dialog, ui.card().style('min-width: 440px;'):
+        ui.label('Új munka').style(
+            f'font-size: 16px; font-weight: 600; color: {TEXT_PRIMARY}; margin-bottom: 12px;'
+        )
+        _hw_selected_client = {'value': None}
+        _hw_client_select = ui.select(
+            options={},
+            label='Ügyfél',
+            on_change=lambda e: _hw_selected_client.update({'value': e.value}),
+        ).props('outlined').style('width: 100%; margin-bottom: 8px;')
+        _hw_desc_input = ui.input('Leírás').props('outlined dense').style(
+            'width: 100%; margin-bottom: 12px;'
+        )
+
+        # ── Fázisonkénti tervezett idő mezők ──────────────────────────────────
+        from models.work_order import PHASE_ORDER as _PHASE_ORDER
+        ui.label('Tervezett idők (óra) — opcionális').style(
+            f'font-size: 13px; color: {TEXT_SECONDARY}; margin-bottom: 6px;'
+        )
+        _hw_phase_inputs: dict[str, 'ui.number'] = {}
+        with ui.grid(columns=2).style('width: 100%; gap: 6px; margin-bottom: 12px;'):
+            for _pname in _PHASE_ORDER:
+                _inp = ui.number(
+                    label=_pname.capitalize(),
+                    value=0,
+                    min=0,
+                    step=0.5,
+                    format='%.1f',
+                ).props('outlined dense')
+                _hw_phase_inputs[_pname] = _inp
+
+        _hw_error_label = ui.label('').style(
+            'color: #B84040; font-size: 13px; margin-bottom: 8px;'
+        )
+        _hw_error_label.set_visibility(False)
+
+        def _hw_save():
+            if not _hw_selected_client['value']:
+                _hw_error_label.text = 'Válassz ügyfelet'
+                _hw_error_label.set_visibility(True)
+                return
+            desc_val = _hw_desc_input.value.strip() if _hw_desc_input.value else ''
+            if not desc_val:
+                _hw_desc_input.props(add='error')
+                return
+            _hw_desc_input.props(remove='error')
+            _hw_error_label.set_visibility(False)
+            phase_hours = {
+                pname: float(inp.value or 0)
+                for pname, inp in _hw_phase_inputs.items()
+            }
+            ok, err = create_work_order(
+                _hw_selected_client['value'], desc_val, phase_hours
+            )
+            if ok:
+                _new_work_header_dialog.close()
+                ui.notify('Munka létrehozva', type='positive')
+                if work_list_controls.get('aktiv'):
+                    work_list_controls['aktiv']['refresh']()
+            else:
+                ui.notify(err or 'Hiba', type='negative')
+
+        with ui.row().style('justify-content: flex-end; gap: 8px;'):
+            ui.button('Mégsem', on_click=_new_work_header_dialog.close).props('flat no-caps')
+            ui.button('Mentés', on_click=_hw_save).classes('asz-btn-primary').props('unelevated no-caps')
+
+    def _open_new_work_dialog_header():
+        clients = get_all_clients()
+        if not clients:
+            ui.notify('Először hozz létre egy ügyfelet!', type='warning')
+            return
+        _hw_client_select.options = {c.id: c.name for c in clients}
+        _hw_client_select.update()
+        _hw_selected_client['value'] = None
+        _hw_client_select.value = None
+        _hw_desc_input.value = ''
+        _hw_desc_input.props(remove='error')
+        _hw_error_label.set_visibility(False)
+        _new_work_header_dialog.open()
 
     # ─── App indítás ─────────────────────────────────────────────────────────────
     ui.run(host='localhost', port=8080, title='Asztalos Munkanyilvántartó', show=True)
@@ -212,16 +475,6 @@ def _build_list_content(section_id: str) -> None:
         with ui.element('div').classes('asz-empty'):
             ui.label('Még nincs lezárt munkád.')
 
-    elif section_id == 'ugyfelek':
-        with ui.element('div').classes('asz-empty'):
-            ui.label('Még nincs ügyfél rögzítve.')
-            ui.button(
-                '+ Új ügyfél',
-                on_click=lambda: ui.notify(
-                    'Funkcionalitás a következő story-ban', type='info'
-                ),
-            ).classes('asz-btn-primary').props('unelevated no-caps')
-
     elif section_id == 'biztonsagi_mentes':
         with ui.element('div').classes('asz-empty'):
             ui.label('Biztonsági mentés — hamarosan elérhető')
@@ -232,7 +485,6 @@ def _build_detail_content(section_id: str) -> None:
     placeholders = {
         'aktiv_munkak': 'Válassz egy munkát a listából',
         'lezart_munkak': 'Válassz egy lezárt munkát a listából',
-        'ugyfelek': 'Válassz egy ügyfelet a listából',
         'biztonsagi_mentes': '',
     }
     text = placeholders.get(section_id, '')

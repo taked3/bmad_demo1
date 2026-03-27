@@ -36,7 +36,9 @@ last_updated: 2026-03-26
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 2026-03-26
-last_updated: 2026-03-26T00:00:00
+last_updated: 2026-03-27
+# stories 2-2 through 2-5 created: 2026-03-27
+# stories 3-1 through 3-6 created: 2026-03-27
 project: bmad_demo1
 project_key: NOKEY
 tracking_system: file-system
@@ -51,22 +53,22 @@ development_status:
   epic-1-retrospective: optional
 
   # Epic 2: Ügyfél- és munkarendszer
-  epic-2: backlog
-  2-1-ugyfel-letrehozasa-es-szerkesztese: backlog
-  2-2-ugyfel-munkainak-megtekintese-es-munka-letrehozasa: backlog
-  2-3-munka-fazis-leptetese-es-visszaallitasa: backlog
-  2-4-munka-felfuggesztese-lezarasa-es-lemondasa: backlog
-  2-5-munkak-listazasa-es-szurese-statusz-szerint: backlog
+  epic-2: in-progress
+  2-1-ugyfel-letrehozasa-es-szerkesztese: done
+  2-2-ugyfel-munkainak-megtekintese-es-munka-letrehozasa: done
+  2-3-munka-fazis-leptetese-es-visszaallitasa: done
+  2-4-munka-felfuggesztese-lezarasa-es-lemondasa: done
+  2-5-munkak-listazasa-es-szurese-statusz-szerint: done
   epic-2-retrospective: optional
 
   # Epic 3: Kapacitáskezelés, időnaplózás és dashboard
-  epic-3: backlog
-  3-1-fazisonkenti-tervezett-ido-es-munkanap-szamitas-alapja: backlog
-  3-2-kapacitaskalkulator-service-es-legkorabbi-hatarido-javaslat: backlog
-  3-3-idonaplozas-es-hatralevo-becsles-modositasa: backlog
-  3-4-automatikus-dominofrissites-csuszas-eseten: backlog
-  3-5-anyagbeszerzesi-fazis-varakozasi-ido-kezelese: backlog
-  3-6-dashboard-fonezet-kapacitasbanner-es-csuszasjelzes: backlog
+  epic-3: done
+  3-1-fazisonkenti-tervezett-ido-es-munkanap-szamitas-alapja: done
+  3-2-kapacitaskalkulator-service-es-legkorabbi-hatarido-javaslat: done
+  3-3-idonaplozas-es-hatralevo-becsles-modositasa: done
+  3-4-automatikus-dominofrissites-csuszas-eseten: done
+  3-5-anyagbeszerzesi-fazis-varakozasi-ido-kezelese: done
+  3-6-dashboard-fonezet-kapacitasbanner-es-csuszasjelzes: done
   epic-3-retrospective: optional
 
   # Epic 4: Pótmunkák, árajánlat és adatbiztonság
